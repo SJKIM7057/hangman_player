@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>행맨 자모음 현황판</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; padding: 15px; color: #333; max-width: 600px; margin: 0 auto; }
+        
+        h2 { text-align: center; margin-bottom: 15px; color: #1a252f; }
+        
+        /* 세팅 영역 */
+        .setup-area { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+        .setup-area label { font-weight: bold; font-size: 0.95rem; }
+        .setup-area input { width: 70px; padding: 8px; font-size: 1.1rem; text-align: center; border: 2px solid #ddd; border-radius: 6px; }
+        .setup-area button { padding: 8px 16px; font-size: 0.95rem; font-weight: bold; background: #27ae60; color: white; border: none; border-radius: 6px; cursor: pointer; }
+        
+        /* 빈칸 영역 */
+        .board-container { background: white; padding: 20px 10px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 15px; text-align: center; min-height: 80px; }
+        .board-title { font-size: 0.8rem; color: #7f8c8d; margin-bottom: 10px; }
+        .slots-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .slot { width: 42px; height: 50px; border: 2px solid #bdc3c7; border-radius: 6px; font-size: 1.4rem; font-weight: bold; display: flex; align-items: center; justify-content: center; background: #fafafa; cursor: pointer; }
+        .slot.selected { border-color: #e67e22; background: #fef5e7; }
+        
+        /* 자모음 패널 */
+        .panel { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        .category-title { font-size: 0.85rem; font-weight: bold; color: #7f8c8d; margin: 10px 0 6px 0; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+        .category-title:first-child { margin-top: 0; }
+        
+        .char-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+        .char-btn { aspect-ratio: 1; border: 1px solid #e0e0e0; border-radius: 6px; background: #f9f9f9; font-size: 1.1rem; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; }
+        .char-btn:active { background: #e0e0e0; }
+        
+        /* 상태 스타일 */
+        .char-btn.state-x { background: #e74c3c; color: white; border-color: #c0392b; }
+        .char-btn.state-x::after { content: "✕"; position: absolute; font-size: 0.7rem; top: 2px; right: 4px; }
+        .char-btn.state-o { background: #2ecc71; color: white; border-color: #27ae60; }
+        .char-btn.state-o::after { content: attr(data-count); position: absolute; font-size: 0.7rem; top: 2px; right: 4px; font-weight: normal; }
+
+        /* 모달 팝업 */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: white; padding: 20px; border-radius: 12px; text-align: center; width: 280px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+        .modal-title { font-size: 1.2rem; font-weight: bold; margin-bottom: 15px; }
+        .modal-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .modal-btn { padding: 12px 0; font-size: 1.2rem; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
+        .btn-x { background: #e74c3c; color: white; }
+        .btn-num { background: #2ecc71; color: white; }
+        .btn-reset { background: #7f8c8d; color: white; grid-column: span 4; font-size: 0.9rem; padding: 8px; margin-top: 5px; }
+
+        .reset-all { width: 100%; padding: 12px; background: #95a5a6; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h2>행맨 자모음 현황판</h2>
+
+    <!-- 1. 글자 수 설정 -->
+    <div class="setup-area">
+        <label for="charCount">총 자모음 개수:</label>
+        <input type="number" id="charCount" min="1" max="20" value="6">
+        <button onclick="initBoard()">빈칸 생성</button>
+    </div>
+
+    <!-- 2. 빈칸 채우기 판 -->
+    <div class="board-container">
+        <div class="board-title">빈칸을 터치하여 직접 글자를 수정할 수도 있습니다</div>
+        <div class="slots-grid" id="slotsGrid"></div>
+    </div>
+
+    <!-- 3. 자모음 전체 한눈에 보기 -->
+    <div class="panel">
+        <div class="category-title">단자음</div>
+        <div class="char-grid" id="grid-consonants"></div>
+
+        <div class="category-title">쌍자음</div>
+        <div class="char-grid" id="grid-double-consonants"></div>
+
+        <div class="category-title">단모음</div>
+        <div class="char-grid" id="grid-vowels"></div>
+
+        <div class="category-title">복모음</div>
+        <div class="char-grid" id="grid-double-vowels"></div>
+    </div>
+
+    <button class="reset-all" onclick="resetAll()">전체 판 초기화</button>
+
+    <!-- 선택 모달 팝업 -->
+    <div class="modal" id="selectModal">
+        <div class="modal-content">
+            <div class="modal-title" id="modalTargetChar">ㄱ</div>
+            <div class="modal-btns">
+                <button class="modal-btn btn-x" onclick="setCharState('X')">X</button>
+                <button class="modal-btn btn-num" onclick="setCharState(1)">1</button>
+                <button class="modal-btn btn-num" onclick="setCharState(2)">2</button>
+                <button class="modal-btn btn-num" onclick="setCharState(3)">3</button>
+                <button class="modal-btn btn-reset" onclick="setCharState('RESET')">선택 취소/리셋</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const consonants = ['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+        const doubleConsonants = ['ㄲ','ㄸ','ㅃ','ㅆ','ㅉ'];
+        const vowels = ['ㅏ','ㅐ','ㅑ','ㅓ','ㅔ','ㅕ','ㅗ','ㅛ','ㅜ','ㅠ','ㅡ','ㅣ'];
+        const doubleVowels = ['ㅖ','ㅘ','ㅙ','ㅚ','ㅝ','ㅞ','ㅟ','ㅢ'];
+
+        let currentChar = null;
+        let activeSlotIndex = 0;
+
+        // 화면 로드 시 버튼 배치
+        window.onload = () => {
+            renderCharButtons('grid-consonants', consonants);
+            renderCharButtons('grid-double-consonants', doubleConsonants);
+            renderCharButtons('grid-vowels', vowels);
+            renderCharButtons('grid-double-vowels', doubleVowels);
+            initBoard();
+        };
+
+        function renderCharButtons(targetId, list) {
+            const container = document.getElementById(targetId);
+            list.forEach(ch => {
+                const btn = document.createElement('button');
+                btn.className = 'char-btn';
+                btn.innerText = ch;
+                btn.id = `btn-${ch}`;
+                btn.onclick = () => openModal(ch);
+                container.appendChild(btn);
+            });
+        }
+
+        // 빈칸 생성
+        function initBoard() {
+            const count = parseInt(document.getElementById('charCount').value) || 6;
+            const grid = document.getElementById('slotsGrid');
+            grid.innerHTML = '';
+            activeSlotIndex = 0;
+
+            for (let i = 0; i < count; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'slot';
+                slot.id = `slot-${i}`;
+                slot.onclick = () => selectSlot(i);
+                grid.appendChild(slot);
+            }
+            updateSlotHighlight();
+        }
+
+        function selectSlot(index) {
+            const current = document.getElementById(`slot-${index}`);
+            if (current.innerText !== '') {
+                current.innerText = ''; // 누르면 해당 칸 비우기
+            }
+            activeSlotIndex = index;
+            updateSlotHighlight();
+        }
+
+        function updateSlotHighlight() {
+            document.querySelectorAll('.slot').forEach((s, idx) => {
+                s.classList.toggle('selected', idx === activeSlotIndex);
+            });
+        }
+
+        // 모달 열기
+        function openModal(ch) {
+            currentChar = ch;
+            document.getElementById('modalTargetChar').innerText = `'${ch}' 결과 선택`;
+            document.getElementById('selectModal').style.display = 'flex';
+        }
+
+        // 결과 반영 (X 또는 숫자)
+        function setCharState(type) {
+            const btn = document.getElementById(`btn-${currentChar}`);
+            document.getElementById('selectModal').style.display = 'none';
+
+            btn.classList.remove('state-x', 'state-o');
+            btn.removeAttribute('data-count');
+
+            if (type === 'X') {
+                btn.classList.add('state-x');
+            } else if (typeof type === 'number') {
+                btn.classList.add('state-o');
+                btn.setAttribute('data-count', `O (${type})`);
+
+                // 빈칸에 개수만큼 자동 입력
+                for (let i = 0; i < type; i++) {
+                    fillNextSlot(currentChar);
+                }
+            }
+        }
+
+        function fillNextSlot(ch) {
+            const slots = document.querySelectorAll('.slot');
+            
+            // 빈 슬롯 찾기
+            while (activeSlotIndex < slots.length && slots[activeSlotIndex].innerText !== '') {
+                activeSlotIndex++;
+            }
+
+            if (activeSlotIndex < slots.length) {
+                slots[activeSlotIndex].innerText = ch;
+                activeSlotIndex++;
+                updateSlotHighlight();
+            }
+        }
+
+        function resetAll() {
+            if (confirm("모든 입력을 초기화하시겠습니까?")) {
+                document.querySelectorAll('.char-btn').forEach(btn => {
+                    btn.classList.remove('state-x', 'state-o');
+                    btn.removeAttribute('data-count');
+                });
+                initBoard();
+            }
+        }
+    </script>
+</body>
+</html>
